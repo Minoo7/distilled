@@ -336,6 +336,7 @@ export interface RestProtocolOptions<
  */
 export interface FramedBody<Failure> {
   readonly body: Stream.Stream<Uint8Array, Failure>;
+  readonly headers: Readonly<Record<string, string | undefined>>;
   /**
    * Decode one parsed frame as one element of the output's `items`, as a
    * 2xx body decodes (key mapping, strict validation, `Redacted`).
@@ -343,6 +344,8 @@ export interface FramedBody<Failure> {
   readonly item: (json: unknown, text: string) => Effect.Effect<unknown, Failure>;
   /** The SDK's parse error for a frame that is not JSON. */
   readonly invalid: (text: string) => Failure;
+  /** Decode an error carried inside an otherwise successful HTTP stream. */
+  readonly failure: (status: number, text: string) => Effect.Effect<never, Failure>;
 }
 
 /** A plain call's framed body, read whole: the output JSON, or not JSON. */
@@ -358,6 +361,10 @@ export interface CollectedBody {
  * with `SdkError`, see `API.cannotStream`).
  */
 export interface StreamFraming {
+  /** Wrap the encoded request for a protocol with framed messages in both directions. */
+  readonly request?: (
+    request: HttpClientRequest.HttpClientRequest,
+  ) => HttpClientRequest.HttpClientRequest;
   /**
    * A plain call's whole body as `{ items }`, or `undefined` when the
    * response's `Content-Type` is not this framing (decoded as usual).
@@ -600,6 +607,7 @@ export const restProtocolMethods = <
     creds: Credentials,
     input: unknown,
     inputAst: AST.AST,
+    framing: StreamFraming | undefined,
   ): Effect.Effect<HttpClientRequest.HttpClientRequest, RequestError> => {
     const http = getAnn(inputAst, httpSymbol) as HttpTrait | undefined;
     const baseUrl = options.baseUrl(creds, {
@@ -610,7 +618,7 @@ export const restProtocolMethods = <
     // A baseUrl that refuses the route (missing scope in the credentials)
     // returns the failure.
     if (typeof baseUrl !== "string") return baseUrl;
-    return buildRequest({
+    const request = buildRequest({
       input,
       // Run by the builder, which refuses an input that contains itself.
       unwrap: unwrapRedactedDeep,
@@ -621,6 +629,10 @@ export const restProtocolMethods = <
       unknownKeyToWire: options.unknownKeyToWire,
       emptyJsonBody: options.emptyJsonBody,
     });
+    const frameRequest = framing?.request;
+    return frameRequest === undefined
+      ? request
+      : Effect.map(request, (encoded) => frameRequest.call(framing, encoded));
   };
 
   /** Map a read response body to the call's outcome. */
@@ -805,7 +817,8 @@ export const restProtocolMethods = <
       const context = fiber.context as Context.Context<any>;
       return withCredentials(context, (creds) => {
         const client = Context.get(context, HttpClient.HttpClient);
-        return Effect.flatMap(requestFor(creds, input, op.inputAst), (request) =>
+        const framing = op.config.framing as StreamFraming | undefined;
+        return Effect.flatMap(requestFor(creds, input, op.inputAst, framing), (request) =>
           Effect.flatMap(Send.send(context, client, request), (response) =>
             receive(context, response),
           ),
@@ -846,6 +859,23 @@ export const restProtocolMethods = <
           )
         : Effect.succeed({
             body: response.stream,
+            headers: response.headers,
+            failure: (status, text) => {
+              const decoded = decodeText(
+                context,
+                status,
+                response.headers,
+                text,
+                op.outputAst,
+                op.errors,
+                undefined,
+              );
+              return Effect.fail(
+                decoded.ok
+                  ? new SdkError({ message: `Stream error with invalid HTTP status ${status}` })
+                  : decoded.error,
+              );
+            },
             item: (json, text) => {
               const headers = response.headers as Record<string, string | undefined>;
               // A frame schema of its own (an operation that streams only when
@@ -879,10 +909,10 @@ export const restProtocolMethods = <
   return {
     // The credentials are resolved on the calling fiber (see
     // RestProtocolOptions.credentials).
-    encode: ({ input, inputAst }: EncodeArgs) =>
+    encode: ({ input, inputAst, config }: EncodeArgs) =>
       Effect.withFiber((fiber) =>
         withCredentials(fiber.context as Context.Context<any>, (creds) =>
-          requestFor(creds, input, inputAst),
+          requestFor(creds, input, inputAst, config.framing as StreamFraming | undefined),
         ),
       ),
     decode: ({ response, outputAst, errors, config }: DecodeArgs) =>
