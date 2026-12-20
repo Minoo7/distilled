@@ -144,6 +144,7 @@ export interface CreateHandTokenResponse {
 export type Provider = "antigravity" | "claude" | "codex" | "pi";
 export type Payer = "deployment" | "wallet" | "plan";
 export type ImagePathList = Array<string>;
+export type FilePathList = Array<string>;
 export type ClaudeOrchestration = "code_mode" | "direct";
 export type CodexOrchestration = "code_mode" | "direct" | "jobs";
 export interface Deadline {
@@ -174,6 +175,8 @@ export interface CreateTurnRequest {
   web_search?: boolean | undefined;
   /** Workspace paths of uploaded images (from `uploadFile`) to attach, at most 8. */
   images?: ImagePathList | undefined;
+  /** Workspace paths of uploaded documents, such as PDFs (from `uploadFile`), to send to the model whole with the prompt. */
+  files?: FilePathList | undefined;
   /** Deliver the prompt to the running turn instead of starting a new one; fails with `SteeringUnavailable` when no turn takes it. */
   steer?: boolean | undefined;
   /** Instructions added to the system prompt. */
@@ -458,6 +461,8 @@ export interface StreamTurnRequest {
   web_search?: boolean | undefined;
   /** Workspace paths of uploaded images (from `uploadFile`) to attach, at most 8. */
   images?: ImagePathList | undefined;
+  /** Workspace paths of uploaded documents, such as PDFs (from `uploadFile`), to send to the model whole with the prompt. */
+  files?: FilePathList | undefined;
   /** Deliver the prompt to the running turn instead of starting a new one; fails with `SteeringUnavailable` when no turn takes it. */
   steer?: boolean | undefined;
   /** Instructions added to the system prompt. */
@@ -1259,6 +1264,7 @@ function __c17(j: number): any {
           hand: S.optional(S.String),
           web_search: S.optional(S.Boolean),
           images: S.optional(__S(116, __c29, 0)),
+          files: S.optional(__S(116, __c29, 0)),
           steer: S.optional(S.Boolean),
           project_instructions: S.optional(S.String),
           claude_orchestration: S.optional(S.String),
@@ -1453,6 +1459,7 @@ function __c28(j: number): any {
           hand: S.optional(S.String),
           web_search: S.optional(S.Boolean),
           images: S.optional(__S(116, __c29, 0)),
+          files: S.optional(__S(116, __c29, 0)),
           steer: S.optional(S.Boolean),
           project_instructions: S.optional(S.String),
           claude_orchestration: S.optional(S.String),

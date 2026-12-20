@@ -218,6 +218,17 @@
     },
     {
       "op": "add",
+      "path": "/shapes/xyz.nanocode.api#FilePathList",
+      "value": {
+        "type": "list",
+        "member": {
+          "target": "smithy.api#String"
+        },
+        "traits": {}
+      }
+    },
+    {
+      "op": "add",
       "path": "/shapes/xyz.nanocode.api#TurnReport",
       "value": {
         "type": "structure",

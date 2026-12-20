@@ -152,6 +152,12 @@
               "smithy.api#documentation": "Workspace paths of uploaded images (from `uploadFile`) to attach, at most 8."
             }
           },
+          "files": {
+            "target": "xyz.nanocode.api#FilePathList",
+            "traits": {
+              "smithy.api#documentation": "Workspace paths of uploaded documents, such as PDFs (from `uploadFile`), to send to the model whole with the prompt."
+            }
+          },
           "steer": {
             "target": "smithy.api#Boolean",
             "traits": {
@@ -357,6 +363,12 @@
             "target": "xyz.nanocode.api#ImagePathList",
             "traits": {
               "smithy.api#documentation": "Workspace paths of uploaded images (from `uploadFile`) to attach, at most 8."
+            }
+          },
+          "files": {
+            "target": "xyz.nanocode.api#FilePathList",
+            "traits": {
+              "smithy.api#documentation": "Workspace paths of uploaded documents, such as PDFs (from `uploadFile`), to send to the model whole with the prompt."
             }
           },
           "steer": {
